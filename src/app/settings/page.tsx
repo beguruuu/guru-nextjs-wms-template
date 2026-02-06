@@ -1,55 +1,58 @@
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+"use client";
+
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { AlertTriangle, Trash2, RefreshCw } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
 
 export default function SettingsPage() {
+
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
         <p className="text-muted-foreground">
-          Manage system configuration and preferences
+          Manage your WMS settings and data.
         </p>
       </div>
 
-      <Card>
+      {/* Clear Data Section */}
+      <Card className="border-red-200 dark:border-red-900">
         <CardHeader>
-          <CardTitle>Warehouse Configuration</CardTitle>
-          <CardDescription>Default warehouse and location settings</CardDescription>
+          <CardTitle className="flex items-center gap-2 text-red-600">
+            <Trash2 className="h-5 w-5" />
+            Clear All Data
+          </CardTitle>
+          <CardDescription>
+            Remove all products, inventory, orders, and records from the system.
+            This action cannot be undone.
+          </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="default-warehouse">Default Warehouse</Label>
-            <Input id="default-warehouse" defaultValue="WH-001 - Main Warehouse" />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="cycle-count-frequency">Cycle Count Frequency (days)</Label>
-            <Input id="cycle-count-frequency" type="number" defaultValue="30" />
-          </div>
-          <Button>Save Changes</Button>
-        </CardContent>
       </Card>
 
+      {/* Data Statistics */}
       <Card>
         <CardHeader>
-          <CardTitle>Cross-Dock Rules</CardTitle>
-          <CardDescription>Configure automatic routing for cross-docking</CardDescription>
+          <CardTitle>System Information</CardTitle>
+          <CardDescription>
+            Current data statistics and system status.
+          </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center justify-between border rounded-lg p-4">
-            <div>
-              <p className="font-medium">Enable Auto Cross-Dock</p>
-              <p className="text-sm text-muted-foreground">Automatically route matching PO to SO</p>
+        <CardContent>
+          <div className="grid gap-4 md:grid-cols-3">
+            <div className="p-4 rounded-lg bg-muted">
+              <p className="text-sm text-muted-foreground">Data Storage</p>
+              <p className="text-lg font-semibold">IndexedDB (Local)</p>
             </div>
-            <Button variant="outline">Configure</Button>
-          </div>
-          <div className="flex items-center justify-between border rounded-lg p-4">
-            <div>
-              <p className="font-medium">Priority Customers</p>
-              <p className="text-sm text-muted-foreground">Fast-track orders for specific customers</p>
+            <div className="p-4 rounded-lg bg-muted">
+              <p className="text-sm text-muted-foreground">Status</p>
+              <p className="text-lg font-semibold text-emerald-600">Active</p>
             </div>
-            <Button variant="outline">Manage</Button>
+            <div className="p-4 rounded-lg bg-muted">
+              <p className="text-sm text-muted-foreground">Version</p>
+              <p className="text-lg font-semibold">1.0.0</p>
+            </div>
           </div>
         </CardContent>
       </Card>

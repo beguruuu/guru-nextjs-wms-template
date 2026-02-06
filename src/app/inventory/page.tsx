@@ -1,161 +1,237 @@
+"use client";
+
+import { useState } from "react";
+import { useWMS } from "@/hooks/use-wms";
+import { DataTable } from "@/components/data-table";
 import { Button } from "@/components/ui/button";
+import { Search, Package, Filter } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { StatusBadge } from "@/components/status-badge";
-import { Search, Filter, Download } from "lucide-react";
+  ColumnDef,
+} from "@tanstack/react-table";
+import type { Inventory } from "@/types/wms";
+import { InventoryDetail } from "@/components/inventory-detail";
 
 export default function InventoryPage() {
-  const inventoryItems = [
+  const { isLoading, isInitialized, products, inventory, locations, getTotalStock } = useWMS();
+  const [selectedProduct, setSelectedProduct] = useState<string | null>(null);
+
+  if (!isInitialized || isLoading) {
+    return (
+      <div className="flex items-center justify-center h-96">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+      </div>
+    );
+  }
+
+  // Create enriched inventory data
+  const enrichedInventory = inventory.map((inv) => {
+    const product = products.find((p) => p.id === inv.productId);
+    const location = locations.find((l) => l.id === inv.locationId);
+    const stock = getTotalStock(inv.productId);
+    return {
+      ...inv,
+      productName: product?.name || "Unknown",
+      productSku: product?.sku || "Unknown",
+      locationCode: location?.code || "Unknown",
+      zone: location?.zone || "N/A",
+      category: product?.category || "other",
+      unit: product?.unit || "piece",
+      onHand: stock.onHand,
+      available: stock.available,
+      reserved: stock.reserved,
+    };
+  });
+
+  const columns: ColumnDef<typeof enrichedInventory[0]>[] = [
     {
-      sku: "SKU-001",
-      name: "Product A",
-      onHand: 1250,
-      available: 1100,
-      reserved: 150,
-      location: "A-01-01",
-      status: "available" as const,
+      accessorKey: "productSku",
+      header: "SKU",
+      cell: ({ row }) => (
+        <div className="font-mono font-medium">{row.getValue("productSku")}</div>
+      ),
     },
     {
-      sku: "SKU-002",
-      name: "Product B",
-      onHand: 450,
-      available: 300,
-      reserved: 150,
-      location: "A-02-03",
-      status: "reserved" as const,
+      accessorKey: "productName",
+      header: "Product",
+      cell: ({ row }) => <div className="font-medium">{row.getValue("productName")}</div>,
     },
     {
-      sku: "SKU-003",
-      name: "Product C",
-      onHand: 85,
-      available: 85,
-      reserved: 0,
-      location: "B-01-05",
-      status: "in-transit" as const,
+      accessorKey: "locationCode",
+      header: "Location",
+      cell: ({ row }) => (
+        <Badge variant="outline">{row.getValue("locationCode")}</Badge>
+      ),
+    },
+    {
+      accessorKey: "quantity",
+      header: "On Hand",
+      cell: ({ row }) => (
+        <div className="font-medium">{row.getValue("quantity").toLocaleString()}</div>
+      ),
+    },
+    {
+      accessorKey: "reservedQty",
+      header: "Reserved",
+      cell: ({ row }) => (
+        <div className={row.getValue("reservedQty") > 0 ? "text-amber-600" : ""}>
+          {row.getValue("reservedQty").toLocaleString()}
+        </div>
+      ),
+    },
+    {
+      accessorKey: "available",
+      header: "Available",
+      cell: ({ row }) => {
+        const available = row.getValue("available") as number;
+        const minStock = products.find(p => p.id === row.original.productId)?.minStock || 0;
+        return (
+          <div className={available <= minStock ? "text-red-600 font-medium" : "text-emerald-600 font-medium"}>
+            {available.toLocaleString()}
+          </div>
+        );
+      },
+    },
+    {
+      accessorKey: "zone",
+      header: "Zone",
     },
   ];
 
+  const selectedProductData = products.find(p => p.id === selectedProduct);
+  const selectedProductInventory = inventory.filter(i => i.productId === selectedProduct);
+
   return (
     <div className="space-y-6">
+      {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Inventory Management</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Inventory</h1>
           <p className="text-muted-foreground">
-            Monitor and manage inventory levels
+            Track stock levels and locations across your warehouse.
           </p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline">
-            <Download className="mr-2 h-4 w-4" />
-            Export
-          </Button>
         </div>
       </div>
 
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle>Current Inventory</CardTitle>
-            <div className="flex gap-2">
-              <div className="relative">
-                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="Search SKU..."
-                  className="w-[250px] pl-8"
-                />
-              </div>
-              <Button variant="outline" size="icon">
-                <Filter className="h-4 w-4" />
-              </Button>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>SKU</TableHead>
-                <TableHead>Product Name</TableHead>
-                <TableHead>On Hand</TableHead>
-                <TableHead>Available</TableHead>
-                <TableHead>Reserved</TableHead>
-                <TableHead>Location</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {inventoryItems.map((item) => (
-                <TableRow key={item.sku}>
-                  <TableCell className="font-medium">{item.sku}</TableCell>
-                  <TableCell>{item.name}</TableCell>
-                  <TableCell>{item.onHand}</TableCell>
-                  <TableCell>{item.available}</TableCell>
-                  <TableCell>{item.reserved}</TableCell>
-                  <TableCell>{item.location}</TableCell>
-                  <TableCell>
-                    <StatusBadge status={item.status} />
-                  </TableCell>
-                  <TableCell>
-                    <Button variant="ghost" size="sm">
-                      Details
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-
+      {/* Summary Stats */}
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
-          <CardHeader>
-            <CardTitle className="text-sm font-medium">Total SKUs</CardTitle>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Total SKUs
+            </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">1,234</div>
-            <p className="text-xs text-muted-foreground">Active items</p>
+            <div className="text-2xl font-bold">{products.length}</div>
           </CardContent>
         </Card>
-
         <Card>
-          <CardHeader>
-            <CardTitle className="text-sm font-medium">Total Value</CardTitle>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Total Locations
+            </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">$2.4M</div>
-            <p className="text-xs text-muted-foreground">Current inventory</p>
+            <div className="text-2xl font-bold">{locations.length}</div>
           </CardContent>
         </Card>
-
         <Card>
-          <CardHeader>
-            <CardTitle className="text-sm font-medium">Low Stock</CardTitle>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Low Stock Items
+            </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-orange-600">5</div>
-            <p className="text-xs text-muted-foreground">Below threshold</p>
+            <div className="text-2xl font-bold text-amber-600">
+              {products.filter((p) => {
+                const stock = getTotalStock(p.id);
+                return stock.available <= p.minStock;
+              }).length}
+            </div>
           </CardContent>
         </Card>
-
         <Card>
-          <CardHeader>
-            <CardTitle className="text-sm font-medium">Out of Stock</CardTitle>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Out of Stock
+            </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-red-600">2</div>
-            <p className="text-xs text-muted-foreground">Needs reorder</p>
+            <div className="text-2xl font-bold text-red-600">
+              {products.filter((p) => {
+                const stock = getTotalStock(p.id);
+                return stock.available === 0;
+              }).length}
+            </div>
           </CardContent>
         </Card>
+      </div>
+
+      {/* Main Content */}
+      <div className="grid gap-6 lg:grid-cols-3">
+        {/* Inventory List */}
+        <div className="lg:col-span-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>Stock by Location</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <DataTable
+                columns={columns}
+                data={enrichedInventory}
+                searchKey="productName"
+                searchPlaceholder="Search inventory..."
+                pageSize={15}
+              />
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Product Detail Panel */}
+        <div className="lg:col-span-1">
+          {selectedProductData ? (
+            <Card className="sticky top-6">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Package className="h-5 w-5" />
+                  Stock Details
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Selected Product</p>
+                    <p className="font-medium">{selectedProductData.name}</p>
+                    <p className="text-sm font-mono">{selectedProductData.sku}</p>
+                  </div>
+                  <InventoryDetail
+                    product={selectedProductData}
+                    inventory={selectedProductInventory}
+                    locations={locations}
+                  />
+                  <Button
+                    variant="outline"
+                    className="w-full"
+                    onClick={() => setSelectedProduct(null)}
+                  >
+                    Close
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card>
+              <CardContent className="flex flex-col items-center justify-center py-12 text-center">
+                <Package className="h-12 w-12 text-muted-foreground mb-4" />
+                <p className="text-muted-foreground">
+                  Click on a product in the list to view detailed stock information.
+                </p>
+              </CardContent>
+            </Card>
+          )}
+        </div>
       </div>
     </div>
   );
